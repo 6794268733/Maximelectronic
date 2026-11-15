@@ -66,30 +66,50 @@ const Store = {
   }
 };
 
-// Galería de imágenes extra (columna imagenes_extra): foto grande + miniaturas en la ficha del producto.
-// Acepta enlaces separados por coma, punto y coma, espacio o salto de línea.
+// Galería + imagen por color en la ficha del producto (columna imagenes_extra).
+// Enlaces separados por coma. Para ligar una foto a un color se escribe  Color=enlace  (ejemplo: Gris=https://sitio.com/gris.jpg).
+// Los enlaces sin color forman la galería de miniaturas; los que tienen color cambian la foto grande al elegir ese color.
 (function () {
-  const urls = p => [].concat((p && p.imagenes) || []).flatMap(x => String(x).split(/[\s,;|]+/)).filter(u => /^https?:\/\//i.test(u));
+  const key = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+  const partir = p => {
+    const gen = [], col = {};
+    [].concat((p && p.imagenes) || []).forEach(x => String(x).split(/[\n,;|]+/).forEach(t => {
+      t = t.trim(); if (!t) return;
+      const m = t.match(/^([^=\/]+?)\s*=\s*(https?:\/\/\S+)$/i);
+      if (m) col[key(m[1])] = m[2];
+      else t.split(/\s+/).forEach(u => { if (/^https?:\/\//i.test(u)) gen.push(u); });
+    }));
+    return { gen, col };
+  };
   const instalar = () => {
     if (typeof App === 'undefined' || typeof Store === 'undefined' || !App.open || App.open.__gal) return false;
     const orig = App.open;
     App.open = function (sku) {
       const r = orig.apply(this, arguments);
       try {
-        const p = Store.find(sku), ex = urls(p), img = document.querySelector('#overlay img');
-        if (!ex.length || !img) return r;
-        const todas = [p.imagen, ...ex].filter((u, i, a) => u && a.indexOf(u) === i);
-        const w = document.createElement('div'), fila = document.createElement('div');
-        fila.className = 'flex flex-wrap gap-2 p-2';
-        img.replaceWith(w); w.appendChild(img); w.appendChild(fila);
-        todas.forEach(u => {
-          const m = document.createElement('img');
-          m.src = u; m.loading = 'lazy'; m.alt = 'Otra foto de ' + (p.nombre || 'producto');
-          m.className = 'h-14 w-14 object-cover rounded-lg cursor-pointer border';
-          m.onclick = () => { img.src = u; };
-          m.onerror = () => m.remove();   // si un enlace no carga, no deja un hueco roto
-          fila.appendChild(m);
-        });
+        const p = Store.find(sku), img = document.querySelector('#overlay img');
+        if (!p || !img) return r;
+        const { gen, col } = partir(p), base = p.imagen;
+        if (gen.length) {
+          const todas = [base, ...gen].filter((u, i, a) => u && a.indexOf(u) === i);
+          const w = document.createElement('div'), fila = document.createElement('div');
+          fila.className = 'flex flex-wrap gap-2 p-2';
+          img.replaceWith(w); w.appendChild(img); w.appendChild(fila);
+          todas.forEach(u => {
+            const m = document.createElement('img');
+            m.src = u; m.loading = 'lazy'; m.alt = 'Otra foto de ' + (p.nombre || 'producto');
+            m.className = 'h-14 w-14 object-cover rounded-lg cursor-pointer border';
+            m.onclick = () => { img.src = u; };
+            m.onerror = () => m.remove();
+            fila.appendChild(m);
+          });
+        }
+        const sel = document.getElementById('vc');
+        if (sel && Object.keys(col).length) {
+          const aplicar = () => { img.src = col[key(sel.value)] || base; };
+          sel.addEventListener('change', aplicar);
+          aplicar();
+        }
       } catch (e) { console.error('galería', e); }
       return r;
     };
