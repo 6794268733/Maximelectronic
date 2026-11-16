@@ -70,7 +70,7 @@ const Store = {
 // Enlaces separados por coma. Para ligar una foto a un color se escribe  Color=enlace  (ejemplo: Gris=https://sitio.com/gris.jpg).
 // Los enlaces sin color forman la galería de miniaturas; los que tienen color cambian la foto grande al elegir ese color.
 (function () {
-  const key = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+  const key = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');   // ignora espacios, guiones y mayúsculas: 'White Titanium' = 'whitetitanium'
   const partir = p => {
     const gen = [], col = {};
     [].concat((p && p.imagenes) || []).forEach(x => String(x).split(/[\n,;|]+/).forEach(t => {
