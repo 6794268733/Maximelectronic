@@ -73,8 +73,10 @@ const Store = {
   const key = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');   // ignora espacios, guiones y mayúsculas: 'White Titanium' = 'whitetitanium'
   const partir = p => {
     const gen = [], col = {};
-    [].concat((p && p.imagenes) || []).forEach(x => String(x).split(/[\n,;|]+/).forEach(t => {
-      t = t.trim(); if (!t) return;
+    let im = (p && p.imagenes) || [];
+    if (typeof im === 'string') { try { im = JSON.parse(im); } catch (e) { im = [im]; } }
+    [].concat(im).forEach(x => String(x).split(/[\n,;|]+/).forEach(t => {
+      t = t.trim().replace(/^["'\[]+|["'\]]+$/g, ''); if (!t) return;
       const m = t.match(/^([^=\/]+?)\s*=\s*(https?:\/\/\S+)$/i);
       if (m) col[key(m[1])] = m[2];
       else t.split(/\s+/).forEach(u => { if (/^https?:\/\//i.test(u)) gen.push(u); });
@@ -89,22 +91,25 @@ const Store = {
       try {
         const p = Store.find(sku), img = document.querySelector('#overlay img');
         if (!p || !img) return r;
-        const { gen, col } = partir(p), base = p.imagen;
-        if (gen.length) {
-          const todas = [base, ...gen].filter((u, i, a) => u && a.indexOf(u) === i);
+        const { gen, col } = partir(p), base = p.imagen, sel = document.getElementById('vc');
+        const porUrl = {}; Object.keys(col).forEach(k => { porUrl[col[k]] = k; });
+        const minis = [base, ...gen, ...Object.values(col)].filter((u, i, a) => u && a.indexOf(u) === i);
+        if (minis.length > 1) {
           const w = document.createElement('div'), fila = document.createElement('div');
           fila.className = 'flex flex-wrap gap-2 p-2';
           img.replaceWith(w); w.appendChild(img); w.appendChild(fila);
-          todas.forEach(u => {
+          minis.forEach(u => {
             const m = document.createElement('img');
             m.src = u; m.loading = 'lazy'; m.alt = 'Otra foto de ' + (p.nombre || 'producto');
             m.className = 'h-14 w-14 object-cover rounded-lg cursor-pointer border';
-            m.onclick = () => { img.src = u; };
+            m.onclick = () => {
+              img.src = u;
+              if (sel && porUrl[u]) Array.from(sel.options).forEach(o => { if (key(o.value) === porUrl[u] && !o.disabled) sel.value = o.value; });   // al tocar la miniatura de un color, el selector lo sigue
+            };
             m.onerror = () => m.remove();
             fila.appendChild(m);
           });
         }
-        const sel = document.getElementById('vc');
         if (sel && Object.keys(col).length) {
           const aplicar = () => { img.src = col[key(sel.value)] || base; };
           sel.addEventListener('change', aplicar);
