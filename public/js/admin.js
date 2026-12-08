@@ -25,11 +25,20 @@ const Admin = {
       <div class="overflow-x-auto mt-3"><table class="text-sm w-full">${pv.ok.slice(0, 15).map(p => `<tr class="border-b"><td class="py-1 pr-3">${p.sku}</td><td class="pr-3">${p.nombre}</td><td class="pr-3">${p.categoria}</td><td class="pr-3">${p.precio_usd ? Store.fmtUsd(p.precio_usd) + ' · ' : ''}${Store.fmt(p.precio_final)}</td><td>${p.stock}${p.stock_colores ? ' (' + Excel.textoStockColores(p.stock_colores).replace(/,/g, ', ') + ')' : ''}</td></tr>`).join('')}</table></div>
       <label class="block mt-3 text-sm"><input type="checkbox" id="ks" checked> Mantener el stock actual de los productos que ya existen, también el de cada color (recomendado)</label>
       <button onclick="Admin.confirm()" class="mt-3 bg-black text-white rounded-full px-6 py-2 font-semibold">Confirmar importación</button></div>` : ''}
-    <h3 class="text-xl font-black mt-10 mb-3">Productos (${Store.all.length})</h3>
-    <div class="overflow-x-auto"><table class="text-sm w-full">${Store.all.map(p => `<tr class="border-b"><td class="py-2 pr-3">${this.esc(p.sku)}</td><td class="pr-3">${this.esc(p.nombre)}</td><td class="pr-3">${this.esc(p.categoria)}</td><td class="pr-3">${p.precio_usd ? Store.fmtUsd(p.precio_usd) + ' · ' : ''}${Store.fmt(p.precio_final)}</td><td class="pr-3">Stock: ${p.stock}${Store.conColor(p) ? '<br><span class="text-xs text-neutral-600">' + Excel.textoStockColores(p.stock_colores).replace(/,/g, ' · ').replace(/:/g, ' ') + '</span>' : ''}</td>
+    <h3 class="text-xl font-black mt-10 mb-3">Productos (<span id="qcount">${Store.all.filter(p => this.coincide(p)).length}</span> de ${Store.all.length})</h3>
+    <input id="qprod" type="search" value="${this.esc(this.q || '')}" oninput="Admin.filtrar(this.value)" placeholder="Buscar por nombre, SKU, marca o categoría…" class="w-full max-w-md border rounded-full px-4 py-2 mb-3 text-sm">
+    <div class="overflow-x-auto"><table class="text-sm w-full">${Store.all.map(p => `<tr class="border-b prod-row" data-b="${this.esc(this.norm([p.sku, p.nombre, p.marca, p.categoria].join(' ')))}"${this.coincide(p) ? '' : ' style="display:none"'}><td class="py-2 pr-3">${this.esc(p.sku)}</td><td class="pr-3">${this.esc(p.nombre)}</td><td class="pr-3">${this.esc(p.categoria)}</td><td class="pr-3">${p.precio_usd ? Store.fmtUsd(p.precio_usd) + ' · ' : ''}${Store.fmt(p.precio_final)}</td><td class="pr-3">Stock: ${p.stock}${Store.conColor(p) ? '<br><span class="text-xs text-neutral-600">' + Excel.textoStockColores(p.stock_colores).replace(/,/g, ' · ').replace(/:/g, ' ') + '</span>' : ''}</td>
       <td><button class="underline mr-3" data-sku="${this.esc(p.sku)}" onclick="Admin.setStock(this.dataset.sku)">Cambiar stock</button><button class="underline text-red-700" data-sku="${this.esc(p.sku)}" onclick="Admin.del(this.dataset.sku)">Eliminar</button></td></tr>`).join('')}</table></div>`}</section>`;
   },
 
+  q: '',
+  norm: s => String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(),
+  coincide(p) { const q = this.norm(this.q).trim(); return !q || q.split(/\s+/).every(w => this.norm([p.sku, p.nombre, p.marca, p.categoria].join(' ')).includes(w)); },
+  filtrar(v) {
+    this.q = v; let n = 0;
+    document.querySelectorAll('tr.prod-row').forEach(tr => { const ok = !this.norm(v).trim() || this.norm(v).trim().split(/\s+/).every(w => (tr.dataset.b || '').includes(w)); tr.style.display = ok ? '' : 'none'; if (ok) n++; });
+    const c = document.getElementById('qcount'); if (c) c.textContent = n;
+  },
   esc: t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]),
   pend() { return (this.resenas || []).filter(r => r.estado === 'pendiente').length; },
   async go(t) { this.tab = t; App.render(); if (t === 'pedidos') await this.loadPedidos(); if (t === 'resenas') await this.loadResenas(); },
