@@ -142,3 +142,51 @@ const Store = {
   };
   if (!instalar()) { let n = 0; const t = setInterval(() => { if (instalar() || ++n > 80) clearInterval(t); }, 50); }
 })();
+
+// Filas que se deslizan hacia el costado (categorías, etc.): en computadora no hay scroll táctil ni barra,
+// así que se agregan flechas y se puede arrastrar con el mouse. En celular/tablet sigue funcionando el dedo.
+(function () {
+  const equipar = el => {
+    if (el.__sc) return; el.__sc = true;
+    const wrap = document.createElement('div'); wrap.style.position = 'relative';
+    el.parentNode.insertBefore(wrap, el); wrap.appendChild(el);
+    [['‹', -1, 'left', 'Anterior'], ['›', 1, 'right', 'Siguiente']].forEach(([txt, dir, lado, aria]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.setAttribute('aria-label', aria);
+      b.style.cssText = 'position:absolute;top:40%;' + lado + ':6px;z-index:5;width:42px;height:42px;border-radius:9999px;background:#000;color:#fff;font-size:26px;line-height:1;border:0;cursor:pointer;opacity:.85';
+      b.onclick = () => el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: 'smooth' });
+      wrap.appendChild(b);
+    });
+    let down = false, x0 = 0, s0 = 0, moved = false;
+    el.addEventListener('mousedown', e => { down = true; moved = false; x0 = e.pageX; s0 = el.scrollLeft; });
+    window.addEventListener('mouseup', () => { down = false; });
+    el.addEventListener('mousemove', e => { if (!down) return; const d = e.pageX - x0; if (Math.abs(d) > 5) moved = true; el.scrollLeft = s0 - d; });
+    el.addEventListener('dragstart', e => e.preventDefault());
+    el.addEventListener('click', e => { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; } }, true);
+  };
+  const buscar = () => {
+    if (!(window.matchMedia && matchMedia('(hover: hover)').matches)) return;   // solo con mouse
+    document.querySelectorAll('.overflow-x-auto.no-scrollbar').forEach(el => { if (el.scrollWidth > el.clientWidth + 4) equipar(el); });
+  };
+  new MutationObserver(buscar).observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener('DOMContentLoaded', buscar); window.addEventListener('load', buscar); buscar();
+})();
+
+// Imágenes que no cargan: primero se reintenta sin mandar el sitio de origen (algunos servidores bloquean eso);
+// si sigue fallando, se usa otra foto del mismo producto (de imagenes_extra).
+(function () {
+  const alternas = p => {
+    const r = []; [].concat((p && p.imagenes) || []).forEach(x => String(x).split(/[\n,;|]+/).forEach(t => {
+      t = t.trim().replace(/^["'\[]+|["'\]]+$/g, ''); const m = t.match(/^([^=\/]+?)\s*=\s*(https?:\/\/\S+)$/i);
+      const u = m ? m[2] : (/^https?:\/\//i.test(t) ? t : ''); if (u) r.push(u);
+    })); return r;
+  };
+  document.addEventListener('error', e => {
+    const im = e.target; if (!im || im.tagName !== 'IMG' || im.dataset.fb === '2') return;
+    const src = im.getAttribute('src') || '';
+    if (im.dataset.fb !== '1') { im.dataset.fb = '1'; im.referrerPolicy = 'no-referrer'; im.src = src; return; }
+    im.dataset.fb = '2';
+    const p = (Store.all || []).find(x => x.imagen === src);
+    const alt = p && alternas(p).find(u => u !== src);
+    if (alt) im.src = alt;
+  }, true);
+})();
