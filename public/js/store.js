@@ -190,3 +190,92 @@ const Store = {
     if (alt) im.src = alt;
   }, true);
 })();
+
+// ===== Decoración navideña (se activa sola del 1 de diciembre al 6 de enero) =====
+// Para probarla fuera de fecha: agregar ?navidad=1 al final del link. Para apagarla: botón 🎄 abajo a la izquierda.
+(function () {
+  try {
+    const hoy = new Date(), m = hoy.getMonth(), d = hoy.getDate();
+    const enFecha = m === 11 || (m === 0 && d <= 6);
+    const forzar = /[?&]navidad=1/.test(location.search);
+    if (!enFecha && !forzar) return;
+    const init = () => {
+      if (document.getElementById('mx-nav-css')) return;
+      let off = false; try { off = localStorage.getItem('mx_navidad_off') === '1'; } catch (e) {}
+      const html = document.documentElement;
+      html.classList.add('mx-nav-on'); if (off) html.classList.add('mx-nav-off');
+
+      const css = document.createElement('style'); css.id = 'mx-nav-css';
+      css.textContent = `
+.mx-nav-off .mx-nav{display:none!important}
+.mx-nav{pointer-events:none}
+#mx-luces{position:fixed;top:0;left:0;right:0;height:16px;z-index:60;display:flex;justify-content:space-between;padding:0 4px}
+#mx-luces:before{content:'';position:absolute;left:0;right:0;top:2px;height:2px;background:#1b5e20}
+.mx-luz{position:relative;margin-top:3px;width:8px;height:11px;border-radius:50% 50% 50% 50%/40% 40% 60% 60%;color:#e53935;background:currentColor;box-shadow:0 0 7px 1px currentColor;animation:mxparp 1.6s ease-in-out infinite}
+.mx-luz:nth-child(4n+2){color:#fdd835}.mx-luz:nth-child(4n+3){color:#43a047}.mx-luz:nth-child(4n+4){color:#1e88e5}
+@keyframes mxparp{0%,100%{opacity:1}50%{opacity:.35}}
+.mx-bola{position:fixed;top:14px;z-index:59;width:0;height:0;transform-origin:50% 0;animation:mxbal 3.2s ease-in-out infinite;display:none}
+.mx-bola:before{content:'';position:absolute;left:0;top:0;width:1px;height:var(--h);background:#9e9e9e}
+.mx-bola:after{content:'';position:absolute;left:-13px;top:var(--h);width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 32% 28%,#fff 0 7%,var(--c) 8% 100%);box-shadow:0 2px 5px rgba(0,0,0,.35)}
+@keyframes mxbal{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+@media (min-width:760px){.mx-bola{display:block}}
+.mx-copo{position:fixed;top:-24px;z-index:40;color:#cfe8ff;text-shadow:0 0 3px #4f9de0;user-select:none;animation:mxcae linear infinite}
+@keyframes mxcae{0%{transform:translate3d(0,-5vh,0) rotate(0)}50%{transform:translate3d(28px,52vh,0) rotate(180deg)}100%{transform:translate3d(-16px,108vh,0) rotate(360deg)}}
+.mx-nav-on:not(.mx-nav-off) h2::after{content:' 🎄'}
+#mx-banda{background:#fff;text-align:center;padding:0 10px 18px}
+#mx-banda .mx-cinta{height:10px;background:repeating-linear-gradient(135deg,#d32f2f 0 12px,#fff 12px 24px);margin-bottom:14px}
+#mx-banda .mx-t{font-weight:900;font-size:1.15rem;color:#b71c1c}
+#mx-banda .mx-e{font-size:1.6rem;letter-spacing:.4rem;margin-top:4px}
+#mx-banda svg{height:46px;vertical-align:middle;margin:0 10px}
+#mx-banda svg.mx-gr{height:72px;margin:0 14px}
+.mx-rin{position:fixed;bottom:0;z-index:30;line-height:0}
+.mx-rin svg{height:96px;width:auto;display:block}
+.mx-rin.izq{left:58px}.mx-rin.der{right:8px}
+@media (max-width:999px){.mx-rin{display:none}}
+#mx-btn{position:fixed;left:10px;bottom:10px;z-index:70;width:36px;height:36px;border-radius:9999px;border:0;background:#0A0A0A;color:#fff;font-size:18px;cursor:pointer;opacity:.85}
+@media (prefers-reduced-motion:reduce){.mx-luz,.mx-bola,.mx-copo{animation:none}.mx-copo{display:none}}
+`;
+      document.head.appendChild(css);
+
+      // Guirnalda de luces
+      const luces = document.createElement('div'); luces.id = 'mx-luces'; luces.className = 'mx-nav'; luces.setAttribute('aria-hidden', 'true');
+      const nl = Math.max(14, Math.min(60, Math.round(innerWidth / 26)));
+      for (let i = 0; i < nl; i++) { const l = document.createElement('span'); l.className = 'mx-luz'; l.style.animationDelay = (i % 5) * 0.3 + 's'; luces.appendChild(l); }
+      document.body.appendChild(luces);
+
+      // Pelotas navideñas colgando
+      const cols = ['#d32f2f', '#fbc02d', '#2e7d32', '#1565c0', '#8e24aa', '#d32f2f'], pos = [8, 22, 38, 61, 77, 91];
+      pos.forEach((x, i) => {
+        const b = document.createElement('div'); b.className = 'mx-bola mx-nav'; b.setAttribute('aria-hidden', 'true');
+        b.style.left = x + '%'; b.style.setProperty('--c', cols[i]); b.style.setProperty('--h', (14 + (i % 3) * 14) + 'px'); b.style.animationDelay = (i * 0.5) + 's';
+        document.body.appendChild(b);
+      });
+
+      // Nieve
+      const nc = Math.max(14, Math.min(34, Math.round(innerWidth / 45))), cop = ['❄', '❅', '❆'];
+      for (let i = 0; i < nc; i++) {
+        const s = document.createElement('span'); s.className = 'mx-copo mx-nav'; s.setAttribute('aria-hidden', 'true'); s.textContent = cop[i % 3];
+        s.style.left = Math.random() * 100 + 'vw'; s.style.fontSize = (10 + Math.random() * 14) + 'px';
+        s.style.animationDuration = (9 + Math.random() * 9) + 's'; s.style.animationDelay = (-Math.random() * 16) + 's';
+        document.body.appendChild(s);
+      }
+
+      // Banda festiva al final de la página
+      const bastón = '<svg viewBox="0 0 60 90" aria-hidden="true"><path d="M14 86V30a18 18 0 0 1 36 0" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round"/><path d="M14 86V30a18 18 0 0 1 36 0" fill="none" stroke="#d32f2f" stroke-width="12" stroke-linecap="round" stroke-dasharray="9 9"/></svg>';
+      const arbol = '<svg class="mx-gr" viewBox="0 0 80 110" aria-hidden="true"><polygon points="40,4 44,16 57,16 47,24 51,36 40,29 29,36 33,24 23,16 36,16" fill="#ffd23f"/><polygon points="40,14 62,52 18,52" fill="#1e7a3c"/><polygon points="40,36 70,82 10,82" fill="#17803a"/><polygon points="40,62 76,102 4,102" fill="#106b30"/><rect x="34" y="100" width="12" height="10" fill="#7a4a21"/><circle cx="34" cy="48" r="3.2" fill="#e11d2a"/><circle cx="48" cy="40" r="3.2" fill="#ffd23f"/><circle cx="26" cy="76" r="3.4" fill="#4aa8ff"/><circle cx="50" cy="72" r="3.4" fill="#e11d2a"/><circle cx="58" cy="92" r="3.6" fill="#ffd23f"/><circle cx="30" cy="94" r="3.6" fill="#4aa8ff"/></svg>';
+      const gnomo = '<svg class="mx-gr" viewBox="0 0 70 110" aria-hidden="true"><path d="M35 2 Q40 20 50 52 L18 52 Q30 30 35 2Z" fill="#c1121f"/><rect x="15" y="48" width="40" height="8" rx="4" fill="#fff"/><circle cx="35" cy="62" r="6" fill="#f2a58e"/><path d="M14 56 Q10 96 35 104 Q60 96 56 56 Q35 70 14 56Z" fill="#fff" stroke="#ddd"/><rect x="18" y="88" width="14" height="16" rx="4" fill="#2b2b2b"/><rect x="38" y="88" width="14" height="16" rx="4" fill="#2b2b2b"/><circle cx="35" cy="2" r="4" fill="#fff" stroke="#ddd"/></svg>';
+      const banda = document.createElement('div'); banda.id = 'mx-banda'; banda.className = 'mx-nav'; banda.style.pointerEvents = 'auto';
+      banda.innerHTML = '<div class="mx-cinta"></div>' + arbol + bastón + '<span class="mx-t">🎅 ¡Felices Fiestas! 🎄</span>' + bastón + gnomo + '<div class="mx-e">🧝 ⛄ 🎁 🔔 🍬 🧦 ⭐ 🦌</div>';
+      // Gnomo y arbolito asomados en las esquinas de abajo (solo pantallas anchas; el botón 🎄 también los apaga)
+      [['izq', gnomo], ['der', arbol]].forEach(([c, s]) => { const r = document.createElement('div'); r.className = 'mx-rin mx-nav ' + c; r.setAttribute('aria-hidden', 'true'); r.innerHTML = s.replace(' class="mx-gr"', ''); document.body.appendChild(r); });
+      document.body.appendChild(banda);
+
+      // Botón para apagar o prender la decoración
+      const btn = document.createElement('button'); btn.id = 'mx-btn'; btn.type = 'button'; btn.textContent = '🎄';
+      btn.title = 'Quitar o poner la decoración navideña'; btn.setAttribute('aria-label', 'Quitar o poner la decoración navideña');
+      btn.onclick = () => { const v = html.classList.toggle('mx-nav-off'); try { localStorage.setItem('mx_navidad_off', v ? '1' : '0'); } catch (e) {} };
+      document.body.appendChild(btn);
+    };
+    if (document.body) init(); else document.addEventListener('DOMContentLoaded', init);
+  } catch (e) { console.error('navidad', e); }
+})();
