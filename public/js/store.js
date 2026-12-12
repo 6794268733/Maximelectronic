@@ -279,3 +279,42 @@ const Store = {
     if (document.body) init(); else document.addEventListener('DOMContentLoaded', init);
   } catch (e) { console.error('navidad', e); }
 })();
+
+// Especificaciones ocultas en la ficha del producto: aparece un botón "Especificaciones" (gris con borde rojo)
+// y el detalle se despliega solo al tocarlo.
+(function () {
+  const instalar = () => {
+    if (typeof App === 'undefined' || typeof Store === 'undefined' || !App.open || App.open.__spec) return false;
+    const orig = App.open;
+    App.open = function (sku) {
+      const r = orig.apply(this, arguments);
+      try {
+        const p = Store.find(sku), txt = String((p && p.especificaciones) || '').replace(/\s+/g, ' ').trim();
+        if (!txt) return r;
+        const el = Array.from(document.querySelectorAll('#overlay p')).find(x => x.textContent.replace(/\s+/g, ' ').trim() === txt);
+        if (!el) return r;
+        el.style.display = 'none';
+        // Cada dato en su propia línea (en el Excel van separados por punto y coma)
+        const items = txt.split(/\s*[;\n]+\s*/).map(s => s.trim()).filter(Boolean);
+        const ul = document.createElement('ul');
+        ul.style.cssText = 'display:none;margin:10px 0 0;padding-left:20px;list-style:disc;font-size:14px;color:#525252;line-height:1.7'; ul.style.display = 'none';
+        items.forEach(s => {
+          const li = document.createElement('li'), i = s.indexOf(':');
+          if (i > 0 && i < 40) { const st = document.createElement('strong'); st.textContent = s.slice(0, i + 1); st.style.color = '#171717'; li.appendChild(st); li.appendChild(document.createTextNode(' ' + s.slice(i + 1).trim())); }
+          else li.textContent = s;
+          ul.appendChild(li);
+        });
+        const b = document.createElement('button');
+        b.type = 'button'; b.setAttribute('aria-expanded', 'false');
+        b.style.cssText = 'display:inline-flex;align-items:center;gap:8px;margin-top:12px;padding:8px 20px;background:#e5e5e5;color:#171717;border:2px solid #dc2626;border-radius:9999px;font-weight:700;font-size:14px;cursor:pointer';
+        const pintar = abierto => { b.textContent = 'Especificaciones ' + (abierto ? '▴' : '▾'); b.setAttribute('aria-expanded', abierto ? 'true' : 'false'); };
+        pintar(false);
+        b.onclick = () => { const abrir = ul.style.display === 'none'; ul.style.display = abrir ? 'block' : 'none'; pintar(abrir); };
+        el.parentNode.insertBefore(b, el); el.parentNode.insertBefore(ul, el);
+      } catch (e) { console.error('especificaciones', e); }
+      return r;
+    };
+    App.open.__spec = true; return true;
+  };
+  if (!instalar()) { let n = 0; const t = setInterval(() => { if (instalar() || ++n > 80) clearInterval(t); }, 100); }
+})();
